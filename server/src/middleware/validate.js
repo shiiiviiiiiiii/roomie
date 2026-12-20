@@ -39,8 +39,11 @@ function validate(schema) {
 }
 
 // Common id param schema for :id routes. Firestore document IDs are opaque
-// strings (auto-IDs), never integers.
-const idParam = z.object({ id: z.string().trim().min(1, 'id is required').max(128) });
+// strings (auto-IDs), never integers. A slash would change which document the
+// path points at. 400 leaves room for chat ids, which join three ids together.
+const idParam = z.object({
+  id: z.string().trim().min(1, 'id is required').max(400).regex(/^[^/]+$/, 'id is not valid'),
+});
 
 module.exports.validate = validate;
 module.exports.idParam = idParam;

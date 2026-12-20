@@ -3,21 +3,15 @@
 const serverless = require('serverless-http');
 const express = require('express');
 const roomieApp = require('../../server/src/index');
+const { clientIp } = require('../../server/src/utils/clientIp');
 
 const app = express();
 
 // Serverless requests have no socket address, so Express computes
 // req.ip as undefined — express-rate-limit would then put every visitor
-// in a single shared bucket. Give each request a deterministic client IP
-// (real client IP when the platform forwards it).
+// in a single shared bucket. Give each request the visitor's real IP.
 app.use((req, _res, next) => {
-  const headers = req.headers || {};
-  const fwd = headers['x-forwarded-for'];
-  const ip =
-    (typeof fwd === 'string' && fwd.split(',')[0].trim()) ||
-    headers['x-nf-client-connection-ip'] ||
-    '127.0.0.1';
-  Object.defineProperty(req, 'ip', { value: ip, configurable: true });
+  Object.defineProperty(req, 'ip', { value: clientIp(req.headers), configurable: true });
   next();
 });
 

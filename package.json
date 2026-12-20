@@ -1,26 +1,39 @@
 {
-  "description": "Roomie \u2014 self-hostable room & flatmate marketplace (Express + Firebase API, React + Vite frontend).",
+  "description": "Roomie — self-hostable room & flatmate marketplace (Express + Firebase API, React + Vite frontend).",
   "name": "roomie",
   "private": true,
   "scripts": {
     "build": "npm --prefix client install --no-audit --no-fund && npm --prefix client run build",
     "dev": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
-    "install:all": "npm --prefix server install --no-audit --no-fund && npm --prefix client install --no-audit --no-fund",
+    "install:all": "npm install --no-audit --no-fund && npm --prefix server install --no-audit --no-fund && npm --prefix client install --no-audit --no-fund",
     "seed": "npm --prefix server run seed",
-    "start": "npm --prefix server start"
+    "start": "npm --prefix server start",
+    "lint": "eslint . --max-warnings=0",
+    "test": "npm --prefix server test",
+    "ci": "npm run lint && npm test && npm --prefix client run build"
   },
   "version": "1.0.0",
   "dependencies": {
+    "cloudinary": "^2.0.0",
     "cors": "2.8.5",
     "dotenv": "16.4.7",
-    "express": "4.21.2",
+    "express": "4.22.3",
     "express-rate-limit": "^8.7.1",
     "firebase-admin": "^13.0.0",
     "helmet": "^8.3.0",
-    "multer": "2.0.2",
+    "multer": "2.5.0",
     "serverless-http": "^3.2.0",
-    "zod": "^4.6.7",
-    "cloudinary": "^2.0.0"
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0"
   }
 }

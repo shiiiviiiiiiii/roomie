@@ -22,7 +22,8 @@ app.set('trust proxy', 1);
 
 
 // ---------------------------------------------------------------------------
-// Security headers (helmet)
+// Security headers (helmet). On Netlify the pages get theirs from netlify.toml,
+// so change the content security policy in both places.
 // CSP notes / deliberate choices:
 // - script-src 'self' plus apis.google.com, which Firebase loads for Google
 //   sign-in. The Vite production build emits external JS bundles with no
@@ -63,7 +64,7 @@ app.use(helmet({
         "'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org',
         'https://storage.googleapis.com', 'https://firebasestorage.googleapis.com',
         // Seeded demo photos (picsum.photos in older seeds).
-        'https://images.unsplash.com', 'https://picsum.photos',
+        'https://images.unsplash.com', 'https://picsum.photos', 'https://fastly.picsum.photos',
         'https://res.cloudinary.com',
         'http://127.0.0.1:9199',
       ],
@@ -142,7 +143,6 @@ if (fs.existsSync(path.join(CLIENT_DIST, 'index.html'))) {
 
 // 404 + error handlers
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
-// eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
   // Log the full error server-side for debugging, but NEVER leak stack
   // traces or internals to clients — in production and development alike,

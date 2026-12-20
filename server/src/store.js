@@ -23,6 +23,10 @@
 // scale you would add composite indexes (or a search service) and push the
 // filters down.
 const { db } = require('./firebase');
+const { approximate } = require('./utils/location');
+
+// One request can't download the whole catalogue.
+const MAX_PAGE_SIZE = 100;
 
 const nowIso = () => new Date().toISOString();
 
@@ -134,6 +138,8 @@ async function getUsersByIds(uids) {
 
 function listingShape(l, { owner, isSaved, includeAddress = false } = {}) {
   if (!l) return null;
+  // The exact pin and address go to the owner alone; everyone else gets the area.
+  const pin = includeAddress ? { lat: l.lat ?? null, lng: l.lng ?? null } : approximate(l);
   return {
     id: l.id,
     user_id: l.user_id ?? null,
@@ -144,8 +150,8 @@ function listingShape(l, { owner, isSaved, includeAddress = false } = {}) {
     // Exact address is private — only returned to the listing owner.
     // Other users must ask via in-app chat.
     ...(includeAddress ? { address: l.address ?? null } : {}),
-    lat: l.lat ?? null,
-    lng: l.lng ?? null,
+    lat: pin.lat,
+    lng: pin.lng,
     rent: l.rent ?? null,
     deposit: l.deposit ?? null,
     bhk: l.bhk ?? null,
@@ -249,25 +255,25 @@ async function queryListings({
   if (q) {
     const needle = String(q).toLowerCase();
     rows = rows.filter((l) =>
-      [l.title, l.description, l.area, l.address]
+      // Never the address: matches would reveal it one guess at a time.
+      [l.title, l.description, l.area]
         .filter(Boolean)
         .some((f) => String(f).toLowerCase().includes(needle))
     );
   }
 
   // Proximity filter: homes within near_km of (near_lat, near_lng), nearest first.
-  const nLat = Number(near_lat);
-  const nLng = Number(near_lng);
+  const coord = (v) => (v == null || v === '' ? NaN : Number(v));
+  const nLat = coord(near_lat);
+  const nLng = coord(near_lng);
   if (Number.isFinite(nLat) && Number.isFinite(nLng)) {
     const km = Math.min(Math.max(Number(near_km) || 8, 1), 100);
-    const toRad = (d) => (d * Math.PI) / 180;
-    const distKm = (a, b, c, d) => {
-      const s = Math.sin(toRad(c - a) / 2) ** 2
-        + Math.cos(toRad(a)) * Math.cos(toRad(c)) * Math.sin(toRad(d - b) / 2) ** 2;
-      return 6371 * 2 * Math.asin(Math.sqrt(s));
-    };
     rows = rows
-      .map((l) => ({ l, d: l.lat != null && l.lng != null ? distKm(nLat, nLng, Number(l.lat), Number(l.lng)) : Infinity }))
+      .map((l) => {
+        // Measure from the public pin, or repeated searches could triangulate the real one.
+        const { lat, lng } = approximate(l);
+        return { l, d: lat != null && lng != null ? haversineKm(nLat, nLng, lat, lng) : Infinity };
+      })
       .filter((r) => r.d <= km)
       .sort((x, y) => x.d - y.d)
       .map((r) => r.l);
@@ -281,7 +287,9 @@ async function queryListings({
   // in nearMode with default sort, rows are already nearest-first from above
 
   const total = rows.length;
-  const page = rows.slice(Number(offset) || 0, (Number(offset) || 0) + (Number(limit) || 24));
+  const start = Math.max(Math.trunc(Number(offset)) || 0, 0);
+  const size = Math.min(Math.max(Math.trunc(Number(limit)) || 24, 1), MAX_PAGE_SIZE);
+  const page = rows.slice(start, start + size);
 
   // Owners and saves are independent — fetch in parallel so a browse request
   // costs 2 Firestore round-trips instead of 3 (each crosses the Pacific).

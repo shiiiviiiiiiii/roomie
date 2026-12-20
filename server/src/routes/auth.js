@@ -9,6 +9,7 @@ const express = require('express');
 const store = require('../store');
 const { authRequired } = require('../middleware/auth');
 const { validate, z } = require('../middleware/validate');
+const { isAllowedImageUrl } = require('../utils/imageUrl');
 
 const router = express.Router();
 
@@ -24,7 +25,9 @@ const updateMeSchema = z.object({
   gender: z.string().trim().max(30).nullable().optional(),
   occupation: z.string().trim().max(100).nullable().optional(),
   bio: z.string().trim().max(2000).nullable().optional(),
-  avatar_url: z.string().trim().max(500).nullable().optional(),
+  avatar_url: z.string().trim().max(500)
+    .refine((v) => v === '' || isAllowedImageUrl(v), { message: 'Photos must be uploaded through Roomie' })
+    .nullable().optional(),
   profile_completed: z.boolean().optional(),
   // Listing alert preferences: get notified about new rooms within 10km.
   alert_lat: z.coerce.number().min(-90).max(90).nullable().optional(),
