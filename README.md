@@ -47,27 +47,30 @@ Find a room, or someone to share yours with. Roomie is a flat and flatmate marke
 ## Architecture
 
 ```mermaid
-flowchart LR
-  web["Web app<br/>React on Netlify"]
-  apk["Android app<br/>same code, Capacitor"]
-  auth["Firebase Auth"]
-  osm["OpenStreetMap<br/>map tiles, place search"]
+flowchart TB
+  app["<b>Web and Android app</b><br/>React, one codebase"]
 
   subgraph api["API: Express in a Netlify Function"]
     direction TB
-    guard["Security headers, CORS,<br/>rate limits"] --> check["Token check,<br/>zod validation"] --> routes["Routes"] --> store["store.js<br/>hides exact locations"]
+    guard["Security headers, CORS, rate limits"]
+    check["Token check, zod validation"]
+    routes["Routes"]
+    store["store.js: hides exact locations"]
+    guard --> check --> routes --> store
   end
 
+  auth["Firebase Auth"]
+  photos["Cloudinary<br/>photos"]
   db[("Firestore<br/>direct access denied")]
-  photos["Cloudinary"]
 
-  web & apk -- "sign in" --> auth
-  web & apk -- "ID token" --> guard
-  web & apk --> osm
+  app -- "1. sign in" --> auth
+  app -- "2. request with ID token" --> guard
   check -- "verify token" --> auth
-  store --> db
   routes -- "checked photos" --> photos
+  store --> db
 ```
+
+Maps and place search come straight from OpenStreetMap.
 
 **Why it's built this way**
 
