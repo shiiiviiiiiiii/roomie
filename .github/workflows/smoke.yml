@@ -1,0 +1,55 @@
+name: Live site check
+
+# Netlify deploys every push to main. This waits until the live site is serving
+# that exact commit, then checks it from the outside.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: smoke
+  cancel-in-progress: true
+
+env:
+  SITE: https://findyourroomie.netlify.app
+
+jobs:
+  smoke:
+    name: Check the live site
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Wait for Netlify to publish this commit
+        run: |
+          for i in $(seq 60); do
+            live=$(curl -fsS "$SITE/version.json" 2>/dev/null | jq -r .commit 2>/dev/null || true)
+            echo "try $i: live commit is ${live:-unknown}"
+            [ "$live" = "$GITHUB_SHA" ] && exit 0
+            sleep 10
+          done
+          echo "::error::Netlify never published $GITHUB_SHA"; exit 1
+      - name: Site and API respond
+        run: |
+          curl -fsS "$SITE/" -o /dev/null
+          curl -fsS "$SITE/api/health" | jq -e '.ok'
+      - name: Listings load, with no exact locations or addresses
+        run: |
+          curl -fsS "$SITE/api/listings?limit=100" | jq -e '
+            (.listings | length > 0) and
+            all(.listings[]; (has("address") | not) and
+              all(.lat, .lng; . == null or ((. * 1000 | round) % 5 == 0 and (. * 1000 - (. * 1000 | round) | fabs) < 0.000001)))'
+      - name: Private endpoints refuse strangers
+        run: |
+          for path in auth/me conversations visits notifications admin/stats; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer forged' "$SITE/api/$path")
+            echo "$path: $code"; [ "$code" = 401 ]
+          done
+      - name: Security headers are set
+        run: |
+          headers=$(curl -fsSI "$SITE/")
+          for name in content-security-policy strict-transport-security x-content-type-options x-frame-options referrer-policy permissions-policy; do
+            grep -qi "^$name:" <<< "$headers" || { echo "::error::$name is missing"; exit 1; }
+          done
