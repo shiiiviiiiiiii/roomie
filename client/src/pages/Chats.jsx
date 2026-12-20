@@ -1,46 +1,63 @@
-import { useEffect, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
-import { api } from '../api';
-import { timeAgo } from '../format';
-import { useAuth } from '../App';
-import { thumb } from '../img';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../lib/api';
+import { timeAgo } from '../lib/format';
+import { useTitle } from '../lib/useTitle';
+import { useAuth } from '../context/AuthContext';
+import ChatThread from '../components/ChatThread';
+import { Avatar, EmptyState, Loading } from '../components/ui';
 
+// /chats and /chats/:id share this page: list on the left, thread on the
+// right. On small screens only one of the two is shown.
 export default function Chats() {
-  const [convs, setConvs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const { user, loading: authLoading } = useAuth();
+  const { id } = useParams();
+  const [convs, setConvs] = useState(null);
+  const { user } = useAuth();
+  useTitle('Chats');
 
-  useEffect(() => {
-    api('/api/conversations').then((d) => setConvs(d.conversations || [])).catch(() => {}).finally(() => setLoading(false));
+  const load = useCallback(() => {
+    api('/api/conversations').then((d) => setConvs(d.conversations)).catch(() => setConvs((xs) => xs || []));
   }, []);
+  useEffect(() => { load(); }, [load]);
 
-  if (authLoading || loading) return <div className="container"><div className="empty">Loading…</div></div>;
-  if (!user) return <Navigate to="/login" replace />;
-
-  const other = (c) => {
-    const a = c.user_a || {};
-    const b = c.user_b || {};
-    return a.id === user.id ? b : a;
-  };
+  if (convs && convs.length === 0 && !id) {
+    return (
+      <div className="container page">
+        <h1>Chats</h1>
+        <EmptyState title="No chats yet" bhk="2BHK" action={<Link to="/search" className="btn">Browse rooms</Link>}>
+          Open a listing and choose “Chat with owner” to start one.
+        </EmptyState>
+      </div>
+    );
+  }
 
   return (
-    <div className="container">
-      <h1 className="page-title">Chats</h1>
-      <p className="page-sub">Conversations with owners and interested flatmates.</p>
-      {convs.length === 0 ? <div className="empty"><h3>No chats yet</h3><p>Open a listing and tap “Chat with owner” to start one.</p><Link to="/search" className="btn">Browse rooms</Link></div>
-        : convs.map((c) => {
-            const o = other(c);
-            return (
-              <Link key={c.id} to={`/chats/${c.id}`} className="notif">
-                <div className="avatar">{o.avatar_url ? <img src={thumb(o.avatar_url, 200)} alt={o.name} /> : (o.name || '?')[0].toUpperCase()}</div>
-                <div className="body">
-                  <div className="title">{o.name} <span className="card-meta">· {c.listing_title}</span></div>
-                  <div className="text">{c.last_message ? c.last_message.body : 'No messages yet'}</div>
+    <div className={`chat ${id ? 'has-thread' : ''}`}>
+      <div className="chat-list">
+        <h1>Chats</h1>
+        {!convs && <Loading />}
+        {convs && convs.map((c) => {
+          const other = c.user_a.id === user.id ? c.user_b : c.user_a;
+          return (
+            <Link key={c.id} to={`/chats/${c.id}`} className={`chat-item ${c.id === id ? 'active' : ''}`} aria-current={c.id === id ? 'page' : undefined}>
+              <Avatar name={other.name} src={other.avatar_url} />
+              <div>
+                <div className="chat-item-top">
+                  <strong>{other.name || 'Roomie user'}</strong>
+                  {c.last_message && <time>{timeAgo(c.last_message.created_at)}</time>}
                 </div>
-                {c.last_message && <span className="card-meta">{timeAgo(c.last_message.created_at)}</span>}
-              </Link>
-            );
-          })}
+                <p className="about">{c.listing_title || 'Deleted listing'}</p>
+                <p>{c.last_message ? c.last_message.body : 'No messages yet'}</p>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+      <div className="chat-main">
+        {id
+          ? <ChatThread key={id} id={id} onSent={load} />
+          : <div className="chat-placeholder"><EmptyState title="Choose a conversation" bhk="2BHK">Your messages with owners and flatmates open here.</EmptyState></div>}
+      </div>
     </div>
   );
 }

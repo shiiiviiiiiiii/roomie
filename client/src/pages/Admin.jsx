@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api';
-import { timeAgo } from '../format';
-import { useAuth } from '../App';
+import { api } from '../lib/api';
+import { timeAgo } from '../lib/format';
+import { useTitle } from '../lib/useTitle';
+import { useAuth } from '../context/AuthContext';
+import { useFeedback } from '../context/FeedbackContext';
+import { Alert, EmptyState, Loading, StatusPill } from '../components/ui';
 
 export default function Admin() {
-  const [reports, setReports] = useState([]);
+  const [reports, setReports] = useState(null);
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
   const { user } = useAuth();
+  const { toast, confirm } = useFeedback();
   const navigate = useNavigate();
+  const isAdmin = user.role === 'admin';
+  useTitle('Moderation');
 
   const load = () => {
     api('/api/admin/reports').then((d) => setReports(d.reports)).catch((e) => {
@@ -18,58 +24,66 @@ export default function Admin() {
     });
     api('/api/admin/stats').then(setStats).catch(() => {});
   };
-  useEffect(load, []);
+  useEffect(() => { if (isAdmin) load(); }, [isAdmin]);
 
-  const resolve = async (id, status) => {
-    await api(`/api/admin/reports/${id}`, { method: 'PATCH', body: { status } });
-    load();
+  const act = async (path, status, done) => {
+    try {
+      await api(path, { method: 'PATCH', body: { status } });
+      toast(done);
+      load();
+    } catch (e) { toast(e.message, 'error'); }
   };
-  const setListingStatus = async (listingId, status) => {
-    if (!confirm(`Set listing status to "${status}"?`)) return;
-    await api(`/api/admin/listings/${listingId}/status`, { method: 'PATCH', body: { status } });
-    load();
+  const resolve = (id, status) => act(`/api/admin/reports/${id}`, status, `Report ${status}`);
+  const setListingStatus = async (r, status) => {
+    const hiding = status === 'hidden';
+    const ok = await confirm({
+      title: hiding ? 'Hide this listing?' : 'Restore this listing?',
+      body: hiding ? `“${r.listing_title}” will stop appearing in search.` : `“${r.listing_title}” will appear in search again.`,
+      confirmLabel: hiding ? 'Hide listing' : 'Restore listing', danger: hiding,
+    });
+    if (ok) act(`/api/admin/listings/${r.listing_id}/status`, status, hiding ? 'Listing hidden' : 'Listing restored');
   };
 
-  if (user.role !== 'admin') return <div className="container"><div className="empty"><h3>Admins only</h3></div></div>;
+  if (!isAdmin) return <div className="container page"><EmptyState title="Admins only">This page is for Roomie moderators.</EmptyState></div>;
 
   return (
-    <div className="container">
-      <h1 className="page-title">Moderation</h1>
-      <p className="page-sub">Review reported listings and take action.</p>
-      {error && <div className="alert error">{error}</div>}
-      {stats && (
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', marginBottom: 24 }}>
-          <div className="card" style={{ padding: 18 }}><div style={{ fontSize: 26, fontWeight: 800 }}>{stats.open_reports}</div><div className="card-meta">Open reports</div></div>
-          <div className="card" style={{ padding: 18 }}><div style={{ fontSize: 26, fontWeight: 800 }}>{stats.total_listings}</div><div className="card-meta">Listings</div></div>
-          <div className="card" style={{ padding: 18 }}><div style={{ fontSize: 26, fontWeight: 800 }}>{stats.total_users}</div><div className="card-meta">Users</div></div>
+    <div className="container page">
+      <div className="page-head">
+        <div>
+          <h1>Moderation</h1>
+          <p>Review reported listings and take action.</p>
         </div>
+      </div>
+      {error && <Alert>{error}</Alert>}
+      {stats && (
+        <dl className="stats">
+          <div><dt>Open reports</dt><dd>{stats.open_reports}</dd></div>
+          <div><dt>Listings</dt><dd>{stats.total_listings}</dd></div>
+          <div><dt>Users</dt><dd>{stats.total_users}</dd></div>
+        </dl>
       )}
-      {reports.length === 0
-        ? <div className="empty"><h3>No open reports</h3><p>Nothing needs your attention right now.</p></div>
-        : <div className="table-wrap"><table className="table">
-            <thead><tr><th>Listing</th><th>Reason</th><th>Reporter</th><th>When</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {reports.map((r) => (
-                <tr key={r.id}>
-                  <td><Link to={`/listing/${r.listing_id}`} style={{ fontWeight: 600 }}>{r.listing_title}</Link><br /><span className="card-meta">{r.listing_city} · listing {r.listing_status}</span></td>
-                  <td><b>{r.reason}</b>{r.details && <><br /><span className="card-meta">{r.details}</span></>}</td>
-                  <td>{r.reporter_name}</td>
-                  <td>{timeAgo(r.created_at)}</td>
-                  <td><span className={`pill ${r.status}`}>{r.status}</span></td>
-                  <td>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button className="btn btn-sm btn-outline" onClick={() => resolve(r.id, 'dismissed')}>Dismiss</button>
-                      <button className="btn btn-sm" onClick={() => resolve(r.id, 'resolved')}>Resolve</button>
-                      {r.listing_status === 'active'
-                        ? <button className="btn btn-sm btn-danger" onClick={() => setListingStatus(r.listing_id, 'hidden')}>Hide listing</button>
-                        : <button className="btn btn-sm btn-outline" onClick={() => setListingStatus(r.listing_id, 'active')}>Restore</button>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>}
+      {!reports && !error && <Loading />}
+      {reports && reports.length === 0 && <EmptyState title="No open reports">Nothing needs your attention right now.</EmptyState>}
+      {reports && reports.map((r) => (
+        <article key={r.id} className="report-card">
+          <div>
+            <p className="report-reason">{r.reason}</p>
+            <p className="row-title"><Link to={`/listing/${r.listing_id}`}>{r.listing_title || 'Deleted listing'}</Link></p>
+            <p className="row-meta">
+              {r.listing_city} · reported by {r.reporter_name} {timeAgo(r.created_at)}{' '}
+              {r.listing_status && r.listing_status !== 'active' && <StatusPill status={r.listing_status} />}
+            </p>
+            {r.details && <blockquote>{r.details}</blockquote>}
+          </div>
+          <div className="row-end">
+            {r.listing_status === 'active'
+              ? <button className="btn btn-sm btn-danger" onClick={() => setListingStatus(r, 'hidden')}>Hide listing</button>
+              : <button className="btn btn-sm btn-outline" onClick={() => setListingStatus(r, 'active')}>Restore</button>}
+            <button className="btn btn-sm btn-outline" onClick={() => resolve(r.id, 'dismissed')}>Dismiss</button>
+            <button className="btn btn-sm" onClick={() => resolve(r.id, 'resolved')}>Resolve</button>
+          </div>
+        </article>
+      ))}
     </div>
   );
 }

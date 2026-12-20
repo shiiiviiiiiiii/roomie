@@ -1,0 +1,40 @@
+/* Roomie design tokens: aubergine on white, pista for rooms, guava for "yours". */
+:root {
+  color-scheme: light;
+
+  --plum: #43173b;
+  --plum-lift: #62295a;
+  --ink: #2a1226;
+  --muted: #6b5967;
+  --line: #e7e0e5;
+  --line-strong: #8f7d8b;
+
+  --ground: #fdfcfd;
+  --surface: #ffffff;
+  --tint: #f6f2f5;
+
+  --pista: #d5e8b4;
+  --pista-soft: #edf5df;
+  --pista-deep: #b4d183;
+
+  --guava: #cb2d56;
+  --guava-soft: #fce8ed;
+
+  --ok: #2c6431;
+  --ok-soft: #e3f2d8;
+  --wait: #7a4d00;
+  --wait-soft: #fdefc9;
+  --bad: #a91f41;
+  --bad-soft: #fce8ed;
+
+  --display: 'Anek Latin Variable', 'Trebuchet MS', sans-serif;
+  --body: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+
+  --r-s: 6px;
+  --r-m: 10px;
+  --r-l: 16px;
+  --pad: clamp(18px, 4vw, 40px);
+  --nav-h: 68px;
+  --pop: 0 12px 36px -10px rgba(42, 18, 38, 0.28);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

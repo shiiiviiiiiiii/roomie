@@ -5,14 +5,17 @@
 // Resilience (#11 Timeouts, #12 Retries, #13 Exponential Backoff):
 // the API runs on the other side of the planet, so requests can be slow
 // or flaky. GETs time out after 15s and retry up to twice with
-// exponential backoff; mutations never retry (avoiding double-posts).
+// exponential backoff, but only for network errors and 5xx answers;
+// mutations never retry (avoiding double-posts).
 //
 // Client cache (#2 Caching): GET responses are kept in memory for 30s,
 // so navigating back and forth doesn't refetch (and doesn't pay the
-// Ohio→Mumbai round-trip again).
+// Ohio→Mumbai round-trip again). Any successful mutation empties it.
 import { auth } from './firebase';
 
-const API_BASE = '';
+// Empty on the web (same origin). The Android build sets VITE_API_BASE to the
+// live site, because its pages are served from inside the app.
+const API_BASE = import.meta.env.VITE_API_BASE || '';
 
 const TIMEOUT_MS = 15000;
 const MAX_RETRIES = 2;
@@ -20,10 +23,8 @@ const CACHE_TTL_MS = 30_000;
 
 const getCache = new Map(); // key -> { data, expiresAt }
 
-function cacheKey(path, token) {
-  // Authenticated responses are personal — never share across users.
-  return token ? `${token.slice(0, 12)}:${path}` : `anon:${path}`;
-}
+// Authenticated responses are personal — never share across users.
+const cacheKey = (path, uid) => `${uid || 'anon'}:${path}`;
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -41,11 +42,14 @@ async function fetchWithTimeout(url, options) {
 
 export async function api(path, { method = 'GET', body, formData, noCache = false } = {}) {
   const headers = {};
-  let token = null;
+  let uid = null;
+  // After a refresh Firebase takes a moment to restore the session. Without this
+  // wait, the first requests would go out signed out (no saved hearts).
+  if (auth) await auth.authStateReady();
   if (auth && auth.currentUser) {
     try {
-      token = await auth.currentUser.getIdToken();
-      headers['Authorization'] = `Bearer ${token}`;
+      headers['Authorization'] = `Bearer ${await auth.currentUser.getIdToken()}`;
+      uid = auth.currentUser.uid;
     } catch {
       // Token refresh failed (e.g. signed out mid-flight) — proceed
       // anonymously; the API will 401 if the route needs auth.
@@ -60,7 +64,7 @@ export async function api(path, { method = 'GET', body, formData, noCache = fals
   }
 
   const isGet = method.toUpperCase() === 'GET';
-  const key = cacheKey(path, token);
+  const key = cacheKey(path, uid);
 
   // Serve from memory cache when fresh (unless the caller opts out,
   // e.g. live polling where staleness would be a bug).
@@ -79,7 +83,12 @@ export async function api(path, { method = 'GET', body, formData, noCache = fals
         body: payload,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+      if (!res.ok) {
+        const err = new Error(data.error || `Request failed (${res.status})`);
+        err.final = res.status < 500; // asking again won't change a 4xx
+        throw err;
+      }
+      if (!isGet) getCache.clear();
       if (isGet && !noCache) {
         getCache.set(key, { data, expiresAt: Date.now() + CACHE_TTL_MS });
         // Bound memory: drop the oldest entries past 200.
@@ -90,16 +99,11 @@ export async function api(path, { method = 'GET', body, formData, noCache = fals
       }
       return data;
     } catch (e) {
-      lastError = e;
+      lastError = e.name === 'AbortError' ? new Error('That took too long. Check your connection and try again.') : e;
+      if (e.final) break;
       // Retry idempotent GETs with exponential backoff (1s, 2s).
       if (isGet && attempt < attempts - 1) await sleep(1000 * 2 ** attempt);
     }
   }
   throw lastError;
-}
-
-// Drop cached GETs — call after any mutation that changes visible data
-// (posting, saving, profile edits) so the next read is fresh.
-export function bustApiCache() {
-  getCache.clear();
 }

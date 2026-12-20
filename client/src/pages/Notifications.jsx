@@ -1,39 +1,65 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
-import { timeAgo } from '../format';
+import { api } from '../lib/api';
+import { timeAgo } from '../lib/format';
+import { useTitle } from '../lib/useTitle';
+import { useFeedback } from '../context/FeedbackContext';
+import { IconBell, IconCalendar, IconChat, IconFlag, IconHome } from '../components/Icons';
+import { EmptyState, Loading } from '../components/ui';
+
+const ICONS = { message: IconChat, visit: IconCalendar, report: IconFlag, listing_alert: IconHome };
+
+// Tells the navbar to refresh its unread badge.
+const announceRead = () => window.dispatchEvent(new Event('roomie:notifications-read'));
 
 export default function Notifications() {
-  const [notifs, setNotifs] = useState([]);
+  const [notifs, setNotifs] = useState(null);
+  const { toast } = useFeedback();
+  useTitle('Alerts');
 
-  const load = () => api('/api/notifications').then((d) => setNotifs(d.notifications)).catch(() => { });
-  // NB: wrap in an arrow fn — passing `load` directly would make React treat
-  // the returned promise as an effect cleanup and crash on unmount.
-  useEffect(() => { load(); }, []);
-
+  useEffect(() => {
+    api('/api/notifications', { noCache: true }).then((d) => setNotifs(d.notifications)).catch((e) => { setNotifs([]); toast(e.message, 'error'); });
+  }, [toast]);
 
   const markAll = async () => {
-    await api('/api/notifications/read-all', { method: 'POST' });
-    load();
+    try {
+      await api('/api/notifications/read-all', { method: 'POST' });
+      setNotifs((ns) => ns.map((n) => ({ ...n, is_read: 1 })));
+      announceRead();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+
+  const markOne = (n) => {
+    if (n.is_read) return;
+    setNotifs((ns) => ns.map((x) => (x.id === n.id ? { ...x, is_read: 1 } : x)));
+    api(`/api/notifications/${n.id}/read`, { method: 'PATCH' }).then(announceRead).catch(() => {});
   };
 
   return (
-    <div className="container" style={{ maxWidth: 720 }}>
-      <div className="section-head" style={{ marginTop: 28 }}>
-        <h1 className="page-title" style={{ margin: 0 }}>Alerts</h1>
-        {notifs.some((n) => !n.is_read) && <button className="btn btn-ghost btn-sm" onClick={markAll}>Mark all read</button>}
+    <div className="container narrow page">
+      <div className="page-head">
+        <h1>Alerts</h1>
+        {notifs && notifs.some((n) => !n.is_read) && <button className="btn btn-outline btn-sm" onClick={markAll}>Mark all read</button>}
       </div>
-      {notifs.length === 0 && <div className="empty"><h3>All caught up</h3><p>Messages, visit updates and moderation alerts will appear here.</p></div>}
-      {notifs.map((n) => (
-        <Link key={n.id} to={n.link || '/notifications'} className={`notif ${n.is_read ? '' : 'unread'}`}
-          onClick={() => !n.is_read && api(`/api/notifications/${n.id}/read`, { method: 'PATCH' }).catch(() => { })}>
-          <div className="body">
-            <div className="title">{n.title}</div>
-            {n.body && <div className="text">{n.body}</div>}
-            <div className="text" style={{ fontSize: 12 }}>{timeAgo(n.created_at)}</div>
-          </div>
-        </Link>
-      ))}
+      {!notifs && <Loading />}
+      {notifs && notifs.length === 0 && (
+        <EmptyState title="All caught up">Messages, visit updates and moderation alerts will appear here.</EmptyState>
+      )}
+      <div className="alerts">
+        {notifs && notifs.map((n) => {
+          const Icon = ICONS[n.type] || IconBell;
+          return (
+            <Link key={n.id} to={n.link || '/notifications'} className={`alert-row ${n.is_read ? '' : 'unread'}`} onClick={() => markOne(n)}>
+              <span className="alert-icon"><Icon /></span>
+              <div>
+                <p className="row-title">{n.title}</p>
+                {n.body && <p className="row-meta">{n.body}</p>}
+              </div>
+              <time className="alert-time">{timeAgo(n.created_at)}</time>
+            </Link>
+          );
+        })}
+      </div>
     </div>
   );
 }

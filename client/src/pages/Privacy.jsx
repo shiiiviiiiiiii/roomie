@@ -1,7 +1,9 @@
+import { Link } from 'react-router-dom';
+import LegalPage from '../components/LegalPage';
+
 export default function Privacy() {
   return (
-    <div className="container legal">
-      <h1>Privacy Policy</h1>
+    <LegalPage title="Privacy Policy">
       <p className="muted">Last updated: <strong>[TODO: insert date]</strong></p>
 
       <h2>1. Who we are</h2>
@@ -50,7 +52,7 @@ export default function Privacy() {
 
       <h2>6. Cookies</h2>
       <p>
-        We use cookies as described in our <a href="/cookies">Cookie Policy</a>.
+        We use cookies as described in our <Link to="/cookies">Cookie Policy</Link>.
         Necessary cookies keep you signed in and the site secure; optional
         categories (preferences, analytics, marketing) are only used with your
         consent, which you can change at any time via &ldquo;Cookie settings&rdquo; in the footer.
@@ -94,6 +96,6 @@ export default function Privacy() {
         We may update this policy as the law or our practices evolve. Material
         changes will be highlighted in the app before they take effect.
       </p>
-    </div>
+    </LegalPage>
   );
 }

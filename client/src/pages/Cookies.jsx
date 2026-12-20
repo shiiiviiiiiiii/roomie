@@ -1,7 +1,8 @@
+import LegalPage from '../components/LegalPage';
+
 export default function Cookies() {
   return (
-    <div className="container legal">
-      <h1>Cookie Policy</h1>
+    <LegalPage title="Cookie Policy">
       <p className="muted">Last updated: <strong>[TODO: insert date]</strong></p>
 
       <h2>1. What cookies are</h2>
@@ -13,7 +14,7 @@ export default function Cookies() {
       </p>
 
       <h2>2. Cookies we use</h2>
-      <table className="legal-table">
+      <div className="table-wrap"><table className="legal-table">
         <thead>
           <tr><th>Category</th><th>Purpose</th><th>Consent needed</th></tr>
         </thead>
@@ -39,10 +40,10 @@ export default function Cookies() {
             <td>Yes</td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <p>
         Third-party services embedded in Roomie (such as map tiles from
-        OpenStreetMap and fonts from Google Fonts) may set their own cookies;
+        OpenStreetMap) may set their own cookies;
         those are governed by the respective providers&apos; policies.
       </p>
 
@@ -63,6 +64,6 @@ export default function Cookies() {
       <p>
         Questions about cookies: <strong>[TODO: privacy contact email]</strong>.
       </p>
-    </div>
+    </LegalPage>
   );
 }
