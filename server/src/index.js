@@ -133,7 +133,7 @@ app.get('/api/health', (_req, res) => res.json({ ok: true, app: 'roomie', time: 
 const CLIENT_DIST = path.join(__dirname, '..', '..', 'client', 'dist');
 if (fs.existsSync(path.join(CLIENT_DIST, 'index.html'))) {
   app.use(express.static(CLIENT_DIST));
-  app.get('*', (_req, res) => res.sendFile(path.join(CLIENT_DIST, 'index.html')));
+  app.get('*', limit(1500), (_req, res) => res.sendFile(path.join(CLIENT_DIST, 'index.html')));
 } else {
   app.get('/', (_req, res) => res.json({
     app: 'roomie',
