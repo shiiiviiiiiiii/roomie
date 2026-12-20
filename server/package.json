@@ -1,10 +1,10 @@
 {
   "dependencies": {
     "cloudinary": "^2.0.0",
-    "cors": "2.8.5",
+    "cors": "2.8.6",
     "dotenv": "16.4.7",
     "express": "4.22.3",
-    "express-rate-limit": "^8.7.1",
+    "express-rate-limit": "^8.7.6",
     "firebase-admin": "^13.0.0",
     "helmet": "^8.3.0",
     "multer": "2.5.0",
@@ -12,7 +12,7 @@
   },
   "description": "Roomie backend \u2014 Express + Firebase (Auth, Firestore, Storage) API for the Roomie flatmate marketplace.",
   "devDependencies": {
-    "nodemon": "3.1.9"
+    "nodemon": "3.1.14"
   },
   "main": "src/index.js",
   "name": "roomie-server",
