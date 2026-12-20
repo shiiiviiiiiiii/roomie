@@ -3,6 +3,11 @@ updates:
   - package-ecosystem: npm
     directories: ["/", "/server", "/client"]
     schedule: { interval: weekly }
+    # Major versions can break the live API, so upgrade those by hand. The root
+    # and server/ lists must also change together.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types: [minor, patch]

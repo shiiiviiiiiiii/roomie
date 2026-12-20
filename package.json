@@ -11,15 +11,16 @@
     "start": "npm --prefix server start",
     "lint": "eslint . --max-warnings=0",
     "test": "npm --prefix server test",
-    "ci": "npm run lint && npm test && npm --prefix client run build"
+    "ci": "npm run lint && npm test && npm --prefix client run build && npm run test:function",
+    "test:function": "node --test netlify/test/function.test.js"
   },
   "version": "1.0.0",
   "dependencies": {
     "cloudinary": "^2.0.0",
     "cors": "2.8.6",
-    "dotenv": "16.4.7",
-    "express": "5.3.0",
-    "express-rate-limit": "^8.7.1",
+    "dotenv": "18.0.10",
+    "express": "4.22.3",
+    "express-rate-limit": "^8.7.6",
     "firebase-admin": "^13.0.0",
     "helmet": "^9.0.0",
     "multer": "2.5.0",
