@@ -1,90 +1,42 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { sendPasswordResetEmail } from 'firebase/auth';
-import { auth } from '../firebase';
-import { useAuth } from '../App';
-
+import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { useTitle } from '../lib/useTitle';
+import AuthLayout from '../components/AuthLayout';
+import { Alert, Field } from '../components/ui';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [showReset, setShowReset] = useState(false);
-  const [resetSent, setResetSent] = useState(false);
-  const { login, loginWithGoogle } = useAuth();
-  const navigate = useNavigate();
+  const [reset, setReset] = useState(null); // { ok, text } after asking for a reset link
+  const { login, resetPassword } = useAuth();
+  useTitle('Log in');
 
-  const afterAuth = (profile) => {
-    navigate(profile && profile.profile_completed === false ? '/welcome' : '/');
-  };
-
-  const submit = async (e) => {
-    e.preventDefault(); setError(''); setBusy(true);
-    try { afterAuth(await login(email, password)); }
-    catch (err) { setError(err.message); }
-    finally { setBusy(false); }
-  };
-
-  const google = async () => {
-    setError(''); setBusy(true);
-    try { afterAuth(await loginWithGoogle()); }
-    catch (err) { setError(err.message); }
-    finally { setBusy(false); }
-  };
-  const sendReset = async (e) => {
-    e.preventDefault(); setError(''); setBusy(true);
+  const forgot = async () => {
+    if (!email.trim()) { setReset({ ok: false, text: 'Enter your email above first, then ask for the link again.' }); return; }
     try {
-      await sendPasswordResetEmail(auth, email.trim());
-      setResetSent(true);
-    } catch (err) { setError(err.message); }
-    finally { setBusy(false); }
+      await resetPassword(email);
+      setReset({ ok: true, text: `If ${email.trim()} has an account, a reset link is on its way.` });
+    } catch (e) { setReset({ ok: false, text: e.message }); }
   };
-
 
   return (
-    <div className="container">
-      <div className="auth-wrap">
-        <h1>Welcome back</h1>
-        <p className="sub">Log in to manage your listings, chats and visits.</p>
-        {error && <div className="alert error">{error}</div>}
-        <button className="btn btn-outline" style={{ width: '100%', marginBottom: 16 }} type="button" onClick={google} disabled={busy}>
-          Continue with Google
-        </button>
-        <div className="or-divider"><span>or</span></div>
-        <form onSubmit={submit}>
-          <label className="label">Email</label>
-          <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <label className="label">Password</label>
-          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          <button className="btn" style={{ width: '100%', marginTop: 18 }} type="submit" disabled={busy}>Log in</button>
-        </form>
-        <p style={{ marginTop: 12, fontSize: 14 }}>
-          <button
-            type="button" className="btn btn-ghost btn-sm" disabled={busy}
-            onClick={() => { setShowReset((s) => !s); setResetSent(false); setError(''); }}
-          >
-            Forgot password?
-          </button>
-        </p>
-        {showReset && (
-          <div style={{ marginTop: 4 }}>
-            {resetSent
-              ? <div className="alert ok">Reset link sent — check your inbox.</div>
-              : <>
-                <p className="card-meta" style={{ marginBottom: 8 }}>Enter your account email above and we'll send you a reset link.</p>
-                <button className="btn btn-outline" style={{ width: '100%' }} onClick={sendReset} disabled={busy || !email.trim()}>
-                  Send reset link
-                </button>
-              </>}
-          </div>
-        )}
-
-        <div className="stub-note">
-          Phone (OTP) sign-in is stubbed in this build — it needs an SMS provider to be enabled (see README).
-        </div>
-        <p style={{ marginTop: 16, fontSize: 14 }}>New to Roomie? <Link to="/signup" style={{ color: 'var(--brand)', fontWeight: 600 }}>Create an account</Link></p>
-      </div>
-    </div>
+    <AuthLayout
+      title="Welcome back"
+      intro="Log in to manage your listings, chats and visits."
+      aside="Your next room is in here somewhere."
+      submitLabel="Log in"
+      onSubmit={() => login(email, password)}
+      footer={<>New to Roomie? <Link to="/signup" className="text-link">Create an account</Link></>}
+    >
+      <Field label="Email">
+        <input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      </Field>
+      <Field label="Password">
+        <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      </Field>
+      <div><button type="button" className="text-link" onClick={forgot}>Forgot your password?</button></div>
+      {reset && <Alert kind={reset.ok ? 'ok' : 'error'}>{reset.text}</Alert>}
+    </AuthLayout>
   );
 }

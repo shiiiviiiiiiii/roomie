@@ -68,3 +68,5 @@ export function formatDate(str) {
   if (Number.isNaN(d.getTime())) return str;
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+export const initial = (name) => (name || '?').trim().charAt(0).toUpperCase() || '?';

@@ -1,6 +1,14 @@
 services:
   roomie:
-    build: .
+    build:
+      context: .
+      args: # read from .env and baked into the web app
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+        VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET:-}
+        VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID:-}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
     image: roomie:latest
     container_name: roomie
     restart: unless-stopped
@@ -20,4 +28,4 @@ services:
     #   # b) service-account key file (never commit this file — gitignored):
     #   - ./roomie-service-account.json:/run/secrets/roomie-service-account.json:ro
     # NOTE: no named volumes anymore — listings, users and photos live in
-    # Firebase (Firestore + Cloud Storage), not on local disk.
+    # Firestore and Cloudinary, not on local disk.

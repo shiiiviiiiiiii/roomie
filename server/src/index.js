@@ -24,13 +24,16 @@ app.set('trust proxy', 1);
 // ---------------------------------------------------------------------------
 // Security headers (helmet)
 // CSP notes / deliberate choices:
-// - script-src 'self' only: the Vite production build emits external JS
-//   bundles with no inline <script> tags, so 'unsafe-inline' is not needed
-//   for scripts. (During `vite dev`, React fast-refresh injects inline
+// - script-src 'self' plus apis.google.com, which Firebase loads for Google
+//   sign-in. The Vite production build emits external JS bundles with no
+//   inline <script> tags, so 'unsafe-inline' is not needed. (During `vite dev`, React fast-refresh injects inline
 //   scripts — dev only; CSP is enforced by this server in production.)
 // - style-src allows 'unsafe-inline': React sets element styles through the
-//   `style` attribute at runtime, which CSP blocks without it; Google Fonts
-//   CSS is also loaded from fonts.googleapis.com.
+//   `style` attribute at runtime, which CSP blocks without it. Fonts
+//   are bundled with the client.
+// - frame-src: Firebase's hidden sign-in frame on the project's auth domain.
+// - crossOriginOpenerPolicy allows popups, so the Google window can report
+//   back to the page.
 // - img-src allows Leaflet's OpenStreetMap tile hosts, data:/blob: for
 //   inline/pasted images, and Firebase Storage hosts (listing photos now
 //   live in Cloud Storage, not on local disk).
@@ -43,18 +46,24 @@ const EMULATOR_HOSTS = [
   'http://127.0.0.1:8080', // Firestore emulator
   'http://127.0.0.1:9199', // Storage emulator
 ];
+const AUTH_DOMAIN = process.env.VITE_FIREBASE_AUTH_DOMAIN;
 app.use(helmet({
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-      fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+      scriptSrc: ["'self'", 'https://apis.google.com'],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      fontSrc: ["'self'"],
+      frameSrc: [
+        "'self'", 'https://*.firebaseapp.com', 'http://127.0.0.1:9099',
+        ...(AUTH_DOMAIN ? [`https://${AUTH_DOMAIN}`] : []),
+      ],
       imgSrc: [
         "'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org',
         'https://storage.googleapis.com', 'https://firebasestorage.googleapis.com',
-        // Seeded demo listings use picsum.photos placeholder images.
-        'https://picsum.photos',
+        // Seeded demo photos (picsum.photos in older seeds).
+        'https://images.unsplash.com', 'https://picsum.photos',
         'https://res.cloudinary.com',
         'http://127.0.0.1:9199',
       ],
@@ -63,6 +72,7 @@ app.use(helmet({
         'https://*.googleapis.com',
         'https://*.firebaseio.com',
         'https://*.firebaseapp.com',
+        'https://nominatim.openstreetmap.org', // place search
         ...EMULATOR_HOSTS,
       ],
       objectSrc: ["'none'"],
@@ -89,28 +99,22 @@ app.use(cors({
 app.use(express.json({ limit: '2mb' }));
 
 // ---------------------------------------------------------------------------
-// Rate limiting
-// - General API limiter: 100 requests / 15 min per IP.
-// - Auth limiter: 10 requests / 15 min per IP on /api/auth/* — sign-in itself
-//   happens client-side via Firebase, but profile reads/writes stay throttled.
+// Rate limiting (per IP, per 15 minutes)
+// Reads get a high ceiling: one page makes several, and open chats poll.
+// Writes are limited much harder, profile changes hardest of all.
 // ---------------------------------------------------------------------------
-const generalLimiter = rateLimit({
+const isRead = (req) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+const limit = (max, skip) => rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max,
+  skip,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many requests — please try again later' },
 });
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many attempts — please try again later' },
-});
-
-app.use('/api', generalLimiter);
-app.use('/api/auth', authLimiter);
+app.use('/api', limit(1500, (req) => !isRead(req)));
+app.use('/api', limit(150, isRead));
+app.use('/api/auth', limit(20, isRead));
 
 // API routes
 app.use('/api/auth', require('./routes/auth'));

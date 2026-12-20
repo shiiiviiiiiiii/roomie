@@ -1,7 +1,8 @@
+import LegalPage from '../components/LegalPage';
+
 export default function Terms() {
   return (
-    <div className="container legal">
-      <h1>Terms of Service</h1>
+    <LegalPage title="Terms of Service">
       <p className="muted">Last updated: <strong>[TODO: insert date]</strong></p>
 
       <h2>1. About Roomie</h2>
@@ -100,6 +101,6 @@ export default function Terms() {
         Questions about these terms: <strong>[TODO: support email]</strong>,
         <strong> [TODO: phone (optional)]</strong>.
       </p>
-    </div>
+    </LegalPage>
   );
 }

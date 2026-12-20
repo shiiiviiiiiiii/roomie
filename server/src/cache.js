@@ -10,11 +10,14 @@
 //   cache briefly, serve stale while revalidating in background.
 // - Personal or fast-changing data (chats, notifications, saves):
 //   never cache.
+// - Anything answered for a signed-in caller is personal too (saved hearts,
+//   their own listings and address), so it must not reach a shared cache.
 function cache(seconds, { staleWhileRevalidate = 120 } = {}) {
-  return (_req, res, next) => {
+  return (req, res, next) => {
+    res.vary('Authorization');
     res.set(
       'Cache-Control',
-      `public, max-age=${seconds}, stale-while-revalidate=${staleWhileRevalidate}`
+      req.headers.authorization ? 'private, no-store' : `public, max-age=${seconds}, stale-while-revalidate=${staleWhileRevalidate}`
     );
     next();
   };
