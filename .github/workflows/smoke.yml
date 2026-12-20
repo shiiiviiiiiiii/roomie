@@ -34,10 +34,10 @@ jobs:
       - name: Site and API respond
         run: |
           curl -fsS "$SITE/" -o /dev/null
-          curl -fsS "$SITE/api/health" | jq -e '.ok'
+          curl -fsS --retry 4 --retry-all-errors "$SITE/api/health" | jq -e '.ok'
       - name: Listings load, with no exact locations or addresses
         run: |
-          curl -fsS "$SITE/api/listings?limit=100" | jq -e '
+          curl -fsS --retry 4 --retry-all-errors "$SITE/api/listings?limit=100" | jq -e '
             (.listings | length > 0) and
             all(.listings[]; (has("address") | not) and
               all(.lat, .lng; . == null or ((. * 1000 | round) % 5 == 0 and (. * 1000 - (. * 1000 | round) | fabs) < 0.000001)))'
