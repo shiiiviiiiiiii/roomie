@@ -2,12 +2,13 @@
 # as a serverless function (netlify/functions/api.js) for /api/* routes.
 # Single site, single URL — no separate backend host, no CORS setup.
 [build]
-  command = "npm install --include=dev --prefix client && npm run build --prefix client"
+  # version.json lets the live site check see which commit is being served.
+  command = "npm ci --include=dev --prefix client && npm run build --prefix client && echo \"{\\\"commit\\\":\\\"$COMMIT_REF\\\"}\" > client/dist/version.json"
   publish = "client/dist"
   functions = "netlify/functions"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "24"
 
 # API -> serverless function (must come before the SPA fallback)
 [[redirects]]
@@ -20,3 +21,15 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Netlify serves the pages itself, so the headers Express sets (server/src/index.js)
+# only reach /api. Keep the two content security policies in step.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://storage.googleapis.com https://firebasestorage.googleapis.com https://images.unsplash.com https://picsum.photos https://fastly.picsum.photos https://res.cloudinary.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://nominatim.openstreetmap.org; frame-src 'self' https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    Permissions-Policy = "camera=(), microphone=(), payment=(), geolocation=(self)"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"

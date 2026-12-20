@@ -23,7 +23,7 @@ router.post('/', authRequired, validate(startConversationSchema), async (req, re
   try {
     const { listing_id } = req.body;
     const listing = await store.getListing(listing_id);
-    if (!listing) return res.status(404).json({ error: 'Listing not found' });
+    if (!listing || listing.status !== 'active') return res.status(404).json({ error: 'Listing not found' });
     if (listing.user_id === req.user.id) {
       return res.status(400).json({ error: 'You cannot chat with yourself about your own listing' });
     }

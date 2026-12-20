@@ -15,7 +15,7 @@ async function notify(userId, { type, title, body, link }) {
 // SMTP_HOST etc. in .env and implementing sendMail() below. Until then every
 // call is logged and reported as stubbed — nothing is sent.
 // ---------------------------------------------------------------------------
-async function sendMail({ to, subject, text }) {
+async function sendMail({ to, subject }) {
   console.log(`[mail-stub] to=${to} subject=${subject}`);
   return { sent: false, stub: true, reason: 'Email provider not configured (see .env.example)' };
 }
@@ -31,7 +31,7 @@ async function sendSms({ to, text }) {
 // ---------------------------------------------------------------------------
 // STUB: push notifications (e.g. Web Push / FCM). Set VAPID_* / FCM_* in .env.
 // ---------------------------------------------------------------------------
-async function sendPush({ userId, title, body }) {
+async function sendPush({ userId, title }) {
   console.log(`[push-stub] user=${userId} title=${title}`);
   return { sent: false, stub: true, reason: 'Push provider not configured (see .env.example)' };
 }

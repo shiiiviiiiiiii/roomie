@@ -5,6 +5,8 @@ const { optionalViewerUid } = require('../middleware/optionalAuth');
 const { notify } = require('../utils/notify');
 const { validate, idParam, z } = require('../middleware/validate');
 const { cache } = require('../cache');
+const { approximate } = require('../utils/location');
+const { isAllowedImageUrl } = require('../utils/imageUrl');
 
 const router = express.Router();
 
@@ -54,19 +56,28 @@ router.get('/saved/mine', authRequired, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// A listing hidden by a moderator stays visible to its owner and to admins only.
+async function canView(listing, viewerUid) {
+  if (listing.status === 'active') return true;
+  if (!viewerUid) return false;
+  if (listing.user_id === viewerUid) return true;
+  return (await store.getUser(viewerUid))?.role === 'admin';
+}
+
 // GET /api/listings/:id
 router.get('/:id', validate({ params: idParam }), cache(60), async (req, res, next) => {
   try {
     const vid = await optionalViewerUid(req);
     const listing = await store.getListing(req.params.id, vid);
-    if (!listing || listing.status === 'removed') {
+    if (!listing || listing.status === 'removed' || !(await canView(listing, vid))) {
       return res.status(404).json({ error: 'Listing not found' });
     }
     res.json({ listing });
   } catch (e) { next(e); }
 });
 
-const urlString = z.string().trim().max(500);
+const urlString = z.string().trim().max(500)
+  .refine(isAllowedImageUrl, { message: 'Photos must be uploaded through Roomie' });
 const listingFields = {
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().max(5000).nullable().optional(),
@@ -105,8 +116,9 @@ router.post('/', authRequired, validate(createListingSchema), async (req, res, n
     });
     // Notify users whose alert area is within 10km of this listing.
     // Fire-and-forget: a slow or failing fan-out must never block publishing.
-    if (Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
-      notifyNearbySubscribers(listing, Number(lat), Number(lng)).catch((e) => {
+    if (lat != null && lng != null) {
+      const area = approximate({ lat, lng });
+      notifyNearbySubscribers(listing, area.lat, area.lng).catch((e) => {
         console.error('listing alert fan-out failed:', e.message);
       });
     }

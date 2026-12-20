@@ -13,7 +13,6 @@ const path = require('path');
 // (dotenv's default would only look in the current working directory).
 require('dotenv').config({ path: path.resolve(__dirname, '..', '..', '.env') });
 const { admin, db } = require('./firebase');
-const store = require('./store');
 
 const OWNERS = [
   ['Aarav Mehta', 'aarav.mehta@example.com', 'Marketing executive'],
