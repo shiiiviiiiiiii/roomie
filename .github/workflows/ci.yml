@@ -34,3 +34,24 @@ jobs:
         run: npm test
       - name: Build the web app
         run: npm --prefix client run build
+
+  function:
+    name: Netlify function starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install only what Netlify installs
+        run: npm ci
+      - name: Start the function
+        run: |
+          # The server adds its page route only when the built site exists, as it does on Netlify.
+          mkdir -p client/dist && echo '<!doctype html>' > client/dist/index.html
+          npm run test:function
